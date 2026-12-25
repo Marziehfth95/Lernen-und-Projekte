@@ -1,0 +1,36 @@
+name: GovernanceFlow AI Tests
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "Projects/governanceflow-ai/**"
+      - ".github/workflows/governanceflow-ai-tests.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    defaults:
+      run:
+        working-directory: Projects/governanceflow-ai
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        run: python -m pip install -r backend/requirements.txt
+
+      - name: Run backend tests
+        run: python -m pytest backend/tests -v -rs
