@@ -1,4 +1,5 @@
 from collections.abc import Iterable
+import re
 
 
 def extract_between_headings(
@@ -39,3 +40,21 @@ def extract_between_headings(
         raise ValueError(f"Start heading not found: {start_heading}")
 
     raise ValueError(f"Next heading not found: {next_heading}")
+
+FOOTNOTE_START = re.compile(
+    r"\(\s*\d+\s*\)\s*(?:Directive|Regulation|OJ)\b"
+)
+
+
+def extract_article_3(pages: Iterable[str]) -> tuple[str, list[int]]:
+    """Extract DORA Article 3 without the footnote blocks at page ends."""
+    body_pages = (
+        FOOTNOTE_START.split(page, maxsplit=1)[0]
+        for page in pages
+    )
+
+    return extract_between_headings(
+        body_pages,
+        start_heading="Article 3 Definitions",
+        next_heading="Article 4 Proportionality principle",
+    )

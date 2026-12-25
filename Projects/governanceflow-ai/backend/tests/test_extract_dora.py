@@ -8,6 +8,11 @@ from scripts.article_parser import extract_between_headings
 from hashlib import sha256
 from scripts.export_dora import export_article_2
 
+import re
+from scripts.article_parser import extract_article_3
+
+from scripts.export_definitions import export_definitions
+
 
 @pytest.mark.skipif(
     not extract_dora.PDF.is_file(),
@@ -85,3 +90,61 @@ def test_export_dora_article_2_json(tmp_path):
     assert "4. Member States may exclude" in text
     assert text.endswith("other easily accessible means.")
     assert "Article 3 Definitions" not in text
+
+@pytest.mark.skipif(
+    not extract_dora.PDF.is_file(),
+    reason="Local DORA PDF is not available",
+)
+def test_article_3_keeps_all_definitions_without_footnotes():
+    reader = PdfReader(extract_dora.PDF)
+    pages = (page.extract_text() or "" for page in reader.pages)
+
+    text, page_numbers = extract_article_3(pages)
+
+    numbers = re.findall(r"\(\s*(\d+)\s*\)\s*['\u2018\u2019]", text)
+
+    assert page_numbers == [25, 26, 27, 28]
+    assert [int(n) for n in numbers] == list(range(1, 66))
+    assert text.startswith("Article 3 Definitions")
+    assert "Article 4 Proportionality principle" not in text
+    assert "Official Journal of the European Union" not in text
+    assert "(31) Directive 2009/65/EC" not in text
+    assert "(34) Directive (EU) 2016/97" not in text
+
+@pytest.mark.skipif(
+    not extract_dora.PDF.is_file(),
+    reason="Local DORA PDF is not available",
+)
+def test_export_article_3_definition_ids_and_pages(tmp_path):
+    output = tmp_path / "article_3.json"
+    export_definitions(output=output)
+
+    article = json.loads(output.read_text(encoding="utf-8"))
+    definitions = article["definitions"]
+
+    assert article["celex_id"] == "32022R2554"
+    assert article["article_number"] == 3
+    assert article["pdf_pages"] == [25, 26, 27, 28]
+    assert len(definitions) == 65
+
+    ids = [item["id"] for item in definitions]
+    assert len(set(ids)) == 65
+
+    for number, item in enumerate(definitions, start=1):
+        assert item["number"] == number
+        assert item["id"] == f"32022R2554:art-3:point-{number}"
+        assert item["text"].strip()
+
+        if number <= 14:
+            expected_page = 25
+        elif number <= 29:
+            expected_page = 26
+        elif number <= 48:
+            expected_page = 27
+        else:
+            expected_page = 28
+
+        assert item["pdf_start_page"] == expected_page, (
+            f"Definition {number}: expected page {expected_page}, "
+            f"got {item['pdf_start_page']}"
+        )
