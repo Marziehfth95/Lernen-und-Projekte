@@ -38,7 +38,7 @@ def extract_article_1():
             "language": metadata["language"],
             "article_number": 1,
             "title": "Subject matter",
-            "pdf_page": page_number,
+            "pdf_pages": [page_number],
             "official_journal_page": "L 333/23",
             "text": match.group(),
         }

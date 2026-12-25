@@ -5,6 +5,8 @@ import pytest
 from scripts import extract_dora
 from pypdf import PdfReader
 from scripts.article_parser import extract_between_headings
+from hashlib import sha256
+from scripts.export_dora import export_article_2
 
 
 @pytest.mark.skipif(
@@ -22,7 +24,8 @@ def test_extract_dora_article_1(tmp_path, monkeypatch):
 
     assert article["celex_id"] == "32022R2554"
     assert article["article_number"] == 1
-    assert article["pdf_page"] == 23
+    assert article["pdf_pages"] == [23]
+    assert "pdf_page" not in article
     assert article["official_journal_page"] == "L 333/23"
 
     assert text.startswith("Article 1 Subject matter 1.")
@@ -54,4 +57,31 @@ def test_extract_dora_article_2_across_pages():
     assert "4. Member States may exclude" in text
     assert text.endswith("other easily accessible means.")
     assert "Official Journal of the European Union" not in text
+    assert "Article 3 Definitions" not in text
+
+@pytest.mark.skipif(
+    not extract_dora.PDF.is_file(),
+    reason="Local DORA PDF is not available",
+)
+def test_export_dora_article_2_json(tmp_path):
+    output = tmp_path / "processed" / "article_2.json"
+    export_article_2(output=output)
+
+    article = json.loads(output.read_text(encoding="utf-8"))
+    metadata = json.loads(extract_dora.METADATA.read_text(encoding="utf-8"))
+
+    assert article["celex_id"] == "32022R2554"
+    assert article["source_url"] == metadata["source_url"]
+    assert article["source_sha256"] == sha256(
+        extract_dora.PDF.read_bytes()
+    ).hexdigest()
+    assert article["language"] == "en"
+    assert article["article_number"] == 2
+    assert article["title"] == "Scope"
+    assert article["pdf_pages"] == [24, 25]
+
+    text = article["text"]
+    assert text.startswith("Article 2 Scope 1. Without prejudice")
+    assert "4. Member States may exclude" in text
+    assert text.endswith("other easily accessible means.")
     assert "Article 3 Definitions" not in text
