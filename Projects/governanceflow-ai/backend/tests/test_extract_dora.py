@@ -3,6 +3,8 @@ import json
 import pytest
 
 from scripts import extract_dora
+from pypdf import PdfReader
+from scripts.article_parser import extract_between_headings
 
 
 @pytest.mark.skipif(
@@ -30,3 +32,26 @@ def test_extract_dora_article_1(tmp_path, monkeypatch):
 
     assert "(29) Regulation (EU) 2018/1725" not in text
     assert "Article 2 Scope" not in text
+
+@pytest.mark.skipif(
+    not extract_dora.PDF.is_file(),
+    reason="Local DORA PDF is not available",
+)
+def test_extract_dora_article_2_across_pages():
+    reader = PdfReader(extract_dora.PDF)
+    pages = (page.extract_text() or "" for page in reader.pages)
+
+    text, page_numbers = extract_between_headings(
+        pages,
+        start_heading="Article 2 Scope",
+        next_heading="Article 3 Definitions",
+    )
+
+    assert page_numbers == [24, 25]
+    assert text.startswith("Article 2 Scope 1. Without prejudice")
+    assert "2. For the purposes of this Regulation" in text
+    assert "3. This Regulation does not apply to:" in text
+    assert "4. Member States may exclude" in text
+    assert text.endswith("other easily accessible means.")
+    assert "Official Journal of the European Union" not in text
+    assert "Article 3 Definitions" not in text
