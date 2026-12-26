@@ -58,3 +58,11 @@ def extract_article_3(pages: Iterable[str]) -> tuple[str, list[int]]:
         start_heading="Article 3 Definitions",
         next_heading="Article 4 Proportionality principle",
     )
+
+def extract_article_5(pages: Iterable[str]) -> tuple[str, list[int]]:
+    """Extract DORA Article 5 up to the start of Section II."""
+    return extract_between_headings(
+        pages,
+        start_heading="Article 5 Governance and organisation",
+        next_heading="Section II Article 6 ICT risk management framework",
+    )
