@@ -79,3 +79,53 @@ def test_duplicate_definition_returns_500(client, data_file):
 
     assert response.status_code == 500
     assert response.json()["detail"] == "Duplicate entries found for definition 34."
+
+
+def test_search_returns_ranked_results_with_source(client, data_file):
+    write_article(data_file, [
+        {
+            "id": "32022R2554:art-3:point-18",
+            "number": 18,
+            "pdf_start_page": 26,
+            "text": "(18) ‘ICT third-party risk’ means an ICT risk that may arise",
+        },
+        {
+            "id": "32022R2554:art-3:point-5",
+            "number": 5,
+            "pdf_start_page": 25,
+            "text": "(5) ‘ICT risk’ means any reasonably identifiable circumstance",
+        },
+    ])
+
+    response = client.get(BASE_URL, params={"q": "ICT risk"})
+
+    assert response.status_code == 200
+    hits = response.json()
+    assert [(hit["number"], hit["term"], hit["match_type"]) for hit in hits] == [
+        (5, "ICT risk", "exact"),
+        (18, "ICT third-party risk", "text"),
+    ]
+    assert [hit["pdf_start_page"] for hit in hits] == [25, 26]
+    assert all(hit["source_url"] == SOURCE_URL for hit in hits)
+
+
+def test_search_without_matches_returns_empty_list(client, data_file):
+    write_article(data_file, [ENTRY])
+
+    response = client.get(BASE_URL, params={"q": "xyz-not-found"})
+
+    assert response.status_code == 200
+    assert response.json() == []
+
+
+def test_search_rejects_whitespace_before_reading_file(client):
+    response = client.get(BASE_URL, params={"q": "   "})
+
+    assert response.status_code == 422
+
+
+def test_search_without_export_returns_503(client):
+    response = client.get(BASE_URL, params={"q": "ICT risk"})
+
+    assert response.status_code == 503
+
