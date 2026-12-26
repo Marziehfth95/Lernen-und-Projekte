@@ -1,6 +1,7 @@
 
 from fastapi import FastAPI
 from backend.app.definitions import router as definitions_router
+from backend.app.article_5 import router as article_5_router
 
 app = FastAPI(
     title="GovernanceFlow AI",
@@ -29,3 +30,4 @@ def health_check():
     }
 
 app.include_router(definitions_router)
+app.include_router(article_5_router)
