@@ -129,3 +129,51 @@ def test_all_12_entries_match_local_export():
                 "source_url": article["source_url"],
                 "source_sha256": article["source_sha256"],
             }, ref
+
+
+@pytest.mark.parametrize(
+    "entry, match_text, expected_intro",
+    [
+        (POINT, POINT_INTRO, None),
+        (SUBPOINT, SUBPOINT["text"], POINT_INTRO),
+    ],
+    ids=["parent-intro", "subpoint-only"],
+)
+def test_search_returns_one_hit_with_context(
+    client, data_file, entry, match_text, expected_intro
+):
+    write_article(data_file, [POINT, SUBPOINT])
+
+    response = client.get(BASE_URL, params={"q": match_text})
+
+    assert response.status_code == 200
+    assert response.json() == [{
+        **entry,
+        "match_text": match_text,
+        "paragraph_2_intro": PARAGRAPH_INTRO,
+        "point_i_intro": expected_intro,
+        "source_url": SOURCE_URL,
+        "source_sha256": "a" * 64,
+    }]
+
+
+def test_article_5_search_without_matches_returns_empty_list(client, data_file):
+    write_article(data_file, [POINT, SUBPOINT])
+
+    response = client.get(BASE_URL, params={"q": "xyz-not-found"})
+
+    assert response.status_code == 200
+    assert response.json() == []
+
+
+@pytest.mark.parametrize("query", ["", "   ", "x" * 101])
+def test_article_5_search_rejects_invalid_query_before_reading_file(client, query):
+    response = client.get(BASE_URL, params={"q": query})
+
+    assert response.status_code == 422
+
+
+def test_article_5_search_without_export_returns_503(client):
+    response = client.get(BASE_URL, params={"q": "material changes"})
+
+    assert response.status_code == 503
