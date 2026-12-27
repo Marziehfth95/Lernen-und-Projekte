@@ -177,3 +177,89 @@ def test_article_5_search_without_export_returns_503(client):
     response = client.get(BASE_URL, params={"q": "material changes"})
 
     assert response.status_code == 503
+
+
+@pytest.fixture
+def definition_file(tmp_path, monkeypatch):
+    path = tmp_path / "article_3.json"
+    monkeypatch.setattr(article_5, "DEFINITIONS_OUTPUT", path)
+    return path
+
+
+def test_point_h_returns_definition_links_in_text_order(
+    client, data_file, definition_file
+):
+    entry = {
+        **POINT,
+        "id": BASE_ID.removesuffix("point-i") + "point-h",
+        "reference": "5(2)(h)",
+        "point": "h",
+        "text": "(h) ICT services provided by ICT third-party service providers;",
+    }
+    write_article(data_file, [entry])
+    article_3 = {
+        "source_sha256": "a" * 64,
+        "definitions": [
+            {
+                "id": "32022R2554:art-3:point-19",
+                "number": 19,
+                "text": "(19) ‘ICT third-party service provider’ means ...",
+                "pdf_start_page": 26,
+            },
+            {
+                "id": "32022R2554:art-3:point-21",
+                "number": 21,
+                "text": "(21) ‘ICT services’ means ...",
+                "pdf_start_page": 26,
+            },
+        ],
+    }
+    definition_file.write_text(json.dumps(article_3), encoding="utf-8")
+
+    response = client.get(
+        f"{BASE_URL}/5(2)(h)", params={"include_definitions": True}
+    )
+
+    assert response.status_code == 200
+    result = response.json()
+    links = result["definition_links"]
+
+    assert result["pdf_start_page"] == 30
+    assert [(link["reference"], link["match_type"]) for link in links] == [
+        ("3(21)", "exact"),
+        ("3(19)", "alias"),
+    ]
+    for link in links:
+        assert link["pdf_start_page"] == 26
+        assert result["text"][link["start"]:link["end"]] == link["matched_text"]
+
+
+def test_default_entry_works_without_definitions(client, data_file, definition_file):
+    write_article(data_file, [POINT])
+
+    response = client.get(f"{BASE_URL}/5(2)(i)")
+
+    assert response.status_code == 200
+    assert "definition_links" not in response.json()
+
+
+@pytest.mark.parametrize("problem", ["missing-file", "different-pdf", "missing-hash"])
+def test_requested_links_require_a_verified_source(
+    client, data_file, definition_file, problem
+):
+    write_article(data_file, [POINT])
+    article_3 = {"definitions": []}
+
+    if problem == "different-pdf":
+        article_3["source_sha256"] = "b" * 64
+
+    if problem != "missing-file":
+        definition_file.write_text(json.dumps(article_3), encoding="utf-8")
+
+    response = client.get(
+        f"{BASE_URL}/5(2)(i)", params={"include_definitions": True}
+    )
+
+    assert response.status_code == 503
+    if problem != "missing-file":
+        assert "same PDF" in response.json()["detail"]
